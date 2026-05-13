@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>SKYSHIELD — Drone Surveillance System</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com"/>
+    <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;500;600;700&family=Exo+2:wght@300;400;600;800&display=swap" rel="stylesheet"/>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+    <style>
+        :root {
+            --bg-deep:       #020608;
+            --bg-panel:      #050d12;
+            --bg-card:       #081318;
+            --bg-card-hover: #0c1d26;
+            --border:        #0d3040;
+            --border-bright: #0f4a60;
+            --accent:        #00d4ff;
+            --accent-dim:    #0097bb;
+            --accent-glow:   rgba(0,212,255,0.15);
+            --green:         #00ff88;
+            --green-dim:     #00cc6a;
+            --yellow:        #ffcc00;
+            --orange:        #ff8c00;
+            --red:           #ff3c3c;
+            --red-dim:       #cc2222;
+            --text-primary:  #c8eaf5;
+            --text-secondary:#5a8fa8;
+            --text-dim:      #2a5068;
+            --font-mono:     'Share Tech Mono', monospace;
+            --font-ui:       'Rajdhani', sans-serif;
+            --font-display:  'Exo 2', sans-serif;
+        }
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+        body { background: var(--bg-deep); color: var(--text-primary); font-family: var(--font-ui); min-height: 100vh; overflow-x: hidden; }
+        body::before {
+            content: ''; position: fixed; inset: 0;
+            background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,212,255,0.015) 2px, rgba(0,212,255,0.015) 4px);
+            pointer-events: none; z-index: 0;
+        }
+
+        /* Sidebar */
+        .sidebar { position: fixed; left: 0; top: 0; bottom: 0; width: 240px; background: var(--bg-panel); border-right: 1px solid var(--border); display: flex; flex-direction: column; z-index: 100; }
+        .sidebar-logo { padding: 24px 20px 20px; border-bottom: 1px solid var(--border); }
+        .sidebar-logo .logo-text { font-family: var(--font-display); font-size: 22px; font-weight: 800; color: var(--accent); letter-spacing: 4px; text-transform: uppercase; }
+        .sidebar-logo .logo-sub { font-family: var(--font-mono); font-size: 10px; color: var(--text-dim); letter-spacing: 2px; margin-top: 4px; }
+        .status-dot { display: inline-block; width: 7px; height: 7px; background: var(--green); border-radius: 50%; box-shadow: 0 0 8px var(--green); animation: pulse 2s infinite; margin-right: 6px; }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+        .sidebar nav { flex: 1; padding: 16px 0; }
+        .nav-section { font-family: var(--font-mono); font-size: 10px; color: var(--text-dim); letter-spacing: 2px; padding: 12px 20px 6px; }
+        .nav-link { display: flex; align-items: center; gap: 12px; padding: 11px 20px; color: var(--text-secondary); text-decoration: none; font-family: var(--font-ui); font-size: 14px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; transition: all 0.2s; border-left: 3px solid transparent; }
+        .nav-link:hover, .nav-link.active { color: var(--accent); background: var(--accent-glow); border-left-color: var(--accent); }
+        .nav-link .icon { font-size: 16px; width: 20px; text-align: center; }
+        .sidebar-footer { padding: 16px 20px; border-top: 1px solid var(--border); font-family: var(--font-mono); font-size: 10px; color: var(--text-dim); }
+        .sys-time { color: var(--accent-dim); }
+
+        /* Main */
+        .main { margin-left: 240px; min-height: 100vh; position: relative; z-index: 1; }
+        .topbar { height: 56px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; padding: 0 32px; background: var(--bg-panel); position: sticky; top: 0; z-index: 50; }
+        .topbar-title { font-family: var(--font-display); font-size: 16px; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; }
+        .topbar-right { display: flex; align-items: center; gap: 20px; font-family: var(--font-mono); font-size: 11px; color: var(--text-dim); }
+        .badge { padding: 3px 10px; border: 1px solid var(--green); color: var(--green); border-radius: 2px; font-size: 10px; letter-spacing: 1px; animation: pulse 3s infinite; }
+        .content { padding: 24px 32px; }
+
+        /* Cards */
+        .card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 4px; padding: 20px; position: relative; }
+        .card-title { font-family: var(--font-mono); font-size: 11px; color: var(--text-dim); letter-spacing: 2px; text-transform: uppercase; margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
+        .card-title::before { content: ''; width: 3px; height: 12px; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+        .card-title.no-bar::before { display: none; }
+
+        /* Stats */
+        .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 20px; }
+        .stat-box { background: var(--bg-card); border: 1px solid var(--border); border-radius: 4px; padding: 18px; position: relative; overflow: hidden; }
+        .stat-box::after { content: ''; position: absolute; bottom: 0; left: 0; right: 0; height: 2px; }
+        .stat-box.cyan::after   { background: var(--accent); }
+        .stat-box.red::after    { background: var(--red); }
+        .stat-box.yellow::after { background: var(--yellow); }
+        .stat-box.green::after  { background: var(--green); }
+        .stat-label { font-family: var(--font-mono); font-size: 10px; color: var(--text-dim); letter-spacing: 2px; margin-bottom: 8px; }
+        .stat-value { font-family: var(--font-display); font-size: 34px; font-weight: 800; line-height: 1; }
+        .stat-box.cyan   .stat-value { color: var(--accent); }
+        .stat-box.red    .stat-value { color: var(--red); }
+        .stat-box.yellow .stat-value { color: var(--yellow); }
+        .stat-box.green  .stat-value { color: var(--green); }
+
+        /* Badges */
+        .risk-badge, .status-badge { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 2px; font-family: var(--font-mono); font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
+        .risk-badge.Low    { background: rgba(0,255,136,0.1);  color: var(--green);  border: 1px solid var(--green-dim); }
+        .risk-badge.Medium { background: rgba(255,204,0,0.1);  color: var(--yellow); border: 1px solid #aa8800; }
+        .risk-badge.High   { background: rgba(255,60,60,0.15); color: var(--red);    border: 1px solid var(--red-dim); animation: pulse 1.5s infinite; }
+        .status-badge.Active   { background: rgba(255,60,60,0.1);  color: var(--red);   border: 1px solid var(--red-dim); }
+        .status-badge.Resolved { background: rgba(0,255,136,0.08); color: var(--green); border: 1px solid var(--green-dim); }
+        .status-badge.Stopped  { background: rgba(255,204,0,0.1);  color: var(--yellow); border: 1px solid #aa8800; }
+
+        /* Tables */
+        .data-table { width: 100%; border-collapse: collapse; font-family: var(--font-ui); font-size: 14px; }
+        .data-table th { text-align: left; padding: 10px 14px; font-family: var(--font-mono); font-size: 10px; color: var(--text-dim); letter-spacing: 2px; border-bottom: 1px solid var(--border); background: var(--bg-deep); }
+        .data-table td { padding: 12px 14px; border-bottom: 1px solid rgba(13,48,64,0.5); }
+        .data-table tr:hover td { background: var(--bg-card-hover); }
+
+        /* Buttons */
+        .btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border: 1px solid; border-radius: 2px; font-family: var(--font-ui); font-size: 13px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; cursor: pointer; text-decoration: none; transition: all 0.2s; background: transparent; }
+        .btn-primary { background: var(--accent); border-color: var(--accent); color: var(--bg-deep); }
+        .btn-primary:hover { background: transparent; color: var(--accent); box-shadow: 0 0 16px var(--accent-glow); }
+        .btn-danger { border-color: var(--red); color: var(--red); }
+        .btn-danger:hover { background: var(--red); color: white; }
+        .btn-success { border-color: var(--green); color: var(--green); }
+        .btn-success:hover { background: var(--green); color: var(--bg-deep); }
+        .btn-warning { border-color: var(--yellow); color: var(--yellow); }
+        .btn-warning:hover { background: var(--yellow); color: var(--bg-deep); }
+        .btn-outline { border-color: var(--border-bright); color: var(--text-secondary); }
+        .btn-outline:hover { border-color: var(--accent); color: var(--accent); }
+        .btn-sm { padding: 4px 10px; font-size: 11px; }
+
+        /* Form */
+        .form-group { margin-bottom: 14px; }
+        .form-label { display: block; font-family: var(--font-mono); font-size: 10px; color: var(--text-dim); letter-spacing: 2px; text-transform: uppercase; margin-bottom: 6px; }
+        .form-control { width: 100%; background: var(--bg-deep); border: 1px solid var(--border); border-radius: 2px; color: var(--text-primary); font-family: var(--font-mono); font-size: 14px; padding: 9px 12px; outline: none; transition: border-color 0.2s; }
+        .form-control:focus { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-glow); }
+        select.form-control option { background: var(--bg-panel); }
+        .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+        /* Alerts */
+        .alert-error { background: rgba(255,60,60,0.08); border: 1px solid var(--red-dim); color: var(--red); padding: 12px 16px; border-radius: 2px; font-family: var(--font-mono); font-size: 13px; margin-bottom: 14px; }
+        .alert-info { background: rgba(0,212,255,0.05); border: 1px solid var(--border-bright); color: var(--text-secondary); padding: 12px 16px; border-radius: 2px; font-size: 13px; margin-bottom: 14px; }
+
+        /* Map */
+        .leaflet-container { background: #020608; }
+        .leaflet-popup-content-wrapper { background: var(--bg-card); border: 1px solid var(--border-bright); color: var(--text-primary); border-radius: 3px; font-family: 'Rajdhani', sans-serif; }
+        .leaflet-popup-tip { background: var(--border-bright); }
+        .leaflet-popup-content { margin: 12px 14px; line-height: 1.6; font-size: 13px; }
+        .leaflet-control-attribution { background: rgba(5,13,18,0.8) !important; color: var(--text-dim) !important; }
+        .leaflet-control-attribution a { color: var(--accent-dim) !important; }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: var(--bg-deep); }
+        ::-webkit-scrollbar-thumb { background: var(--border-bright); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--accent-dim); }
+
+        /* Corner deco */
+        .corner-deco { position: relative; }
+        .corner-deco::before, .corner-deco::after { content: ''; position: absolute; width: 10px; height: 10px; }
+        .corner-deco::before { top: -1px; right: -1px; border-top: 2px solid var(--accent); border-right: 2px solid var(--accent); }
+        .corner-deco::after  { bottom: -1px; left: -1px; border-bottom: 2px solid var(--accent); border-left: 2px solid var(--accent); }
+
+        /* Toggle switch */
+        .toggle { position: relative; display: inline-block; width: 44px; height: 22px; }
+        .toggle input { opacity: 0; width: 0; height: 0; }
+        .toggle-slider { position: absolute; cursor: pointer; inset: 0; background: var(--bg-deep); border: 1px solid var(--border-bright); border-radius: 12px; transition: 0.3s; }
+        .toggle-slider::before { position: absolute; content: ''; height: 16px; width: 16px; left: 2px; top: 2px; background: var(--text-dim); border-radius: 50%; transition: 0.3s; }
+        .toggle input:checked + .toggle-slider { background: var(--accent-glow); border-color: var(--accent); }
+        .toggle input:checked + .toggle-slider::before { transform: translateX(22px); background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+
+        @media (max-width: 900px) {
+            .stats-grid { grid-template-columns: 1fr 1fr; }
+            .form-grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+
+<aside class="sidebar">
+    <div class="sidebar-logo">
+        <div class="logo-text">SKYSHIELD</div>
+        <div class="logo-sub"><span class="status-dot"></span>SYSTEM ONLINE</div>
+    </div>
+    <nav>
+        <div class="nav-section">MAIN</div>
+        <a href="/" class="nav-link {% if request.path == '/' %}active{% endif %}">
+            <span class="icon">⬡</span> Live Dashboard
+        </a>
+        <a href="/detect" class="nav-link {% if request.path == '/detect' %}active{% endif %}">
+            <span class="icon">◎</span> Manual Detect
+        </a>
+        <a href="/incidents" class="nav-link {% if request.path == '/incidents' %}active{% endif %}">
+            <span class="icon">▤</span> Incident Logs
+        </a>
+        <div class="nav-section">MANAGEMENT</div>
+        <a href="/residents" class="nav-link {% if request.path == '/residents' %}active{% endif %}">
+            <span class="icon">◈</span> Users
+        </a>
+    </nav>
+    <div class="sidebar-footer">
+        <div>SKYSHIELD v3.0</div>
+        <div class="sys-time" id="sys-time">--:--:--</div>
+    </div>
+</aside>
+
+<main class="main">
+    <div class="topbar">
+        <div class="topbar-title">{% block page_title %}Dashboard{% endblock %}</div>
+        <div class="topbar-right">
+            <span>DRONE SURVEILLANCE PLATFORM</span>
+            <span class="badge">● LIVE</span>
+        </div>
+    </div>
+    <div class="content">
+        {% block content %}{% endblock %}
+    </div>
+</main>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+    function tick() {
+        const el = document.getElementById('sys-time');
+        if (el) el.textContent = new Date().toLocaleTimeString('en-GB');
+    }
+    setInterval(tick, 1000); tick();
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

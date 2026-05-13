@@ -1,0 +1,14 @@
+# Environment variables (NEVER upload this!)
+.env
+
+# Database (contains real data)
+*.db
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+
+# Virtual environment
+venv/
+env/

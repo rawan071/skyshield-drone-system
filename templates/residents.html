@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block page_title %}Users{% endblock %}
+
+{% block content %}
+
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:18px;">
+
+    <div class="card corner-deco">
+        <div class="card-title">Registered Residents</div>
+        {% if residents %}
+        <div style="display:flex;flex-direction:column;gap:8px;max-height:600px;overflow-y:auto;">
+            {% for r in residents %}
+            <div style="display:flex;align-items:center;gap:12px;padding:10px 12px;background:var(--bg-deep);border-radius:3px;border:1px solid var(--border);">
+                <div style="width:32px;height:32px;background:var(--accent-glow);border:1px solid var(--accent-dim);border-radius:3px;display:flex;align-items:center;justify-content:center;font-family:var(--font-display);font-weight:800;color:var(--accent);font-size:13px;flex-shrink:0;">
+                    {{ r['name'][0] }}
+                </div>
+                <div style="flex:1;min-width:0;">
+                    <div style="font-weight:600;font-size:13px;">{{ r['name'] }}</div>
+                    <div style="font-family:var(--font-mono);font-size:10px;color:var(--text-dim);">{{ r['phone'] }}</div>
+                </div>
+                <div style="text-align:right;">
+                    <div style="font-family:var(--font-mono);font-size:10px;color:var(--accent-dim);">{{ r['zone'] }}</div>
+                    {% if r['telegram_chat_id'] %}
+                    <div style="font-family:var(--font-mono);font-size:9px;color:var(--green);">✓ TG</div>
+                    {% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div style="color:var(--text-dim);font-family:var(--font-mono);font-size:12px;padding:20px 0;">No residents.</div>
+        {% endif %}
+    </div>
+
+    <div class="card corner-deco">
+        <div class="card-title" style="justify-content:space-between;">
+            <span style="display:flex;align-items:center;gap:8px;">
+                <span style="width:3px;height:12px;background:var(--accent);display:inline-block;"></span>
+                Telegram Bot Users
+            </span>
+            <span style="font-family:var(--font-mono);font-size:10px;color:var(--text-dim);">AUTO-REGISTERED</span>
+        </div>
+
+        <div class="alert-info" style="font-family:var(--font-mono);font-size:11px;line-height:1.7;">
+            Users register automatically by messaging the bot.<br/>
+            Those with saved coordinates receive proximity-based alerts (default radius: 5km).
+        </div>
+
+        {% if tg_users %}
+        <div style="display:flex;flex-direction:column;gap:8px;max-height:540px;overflow-y:auto;">
+            {% for u in tg_users %}
+            <div style="display:flex;align-items:center;gap:12px;padding:10px 12px;background:var(--bg-deep);border-radius:3px;border:1px solid var(--border);">
+                <div style="width:32px;height:32px;background:rgba(0,255,136,0.08);border:1px solid var(--green-dim);border-radius:3px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0;">🤖</div>
+                <div style="flex:1;min-width:0;">
+                    <div style="font-weight:600;font-size:13px;">{{ u['first_name'] or 'Unknown' }}
+                        {% if u['username'] %}<span style="color:var(--text-dim);font-weight:400;">@{{ u['username'] }}</span>{% endif %}
+                    </div>
+                    <div style="font-family:var(--font-mono);font-size:10px;color:var(--text-dim);">ID: {{ u['chat_id'] }}</div>
+                </div>
+                <div style="text-align:right;font-family:var(--font-mono);font-size:10px;">
+                    {% if u['latitude'] %}
+                    <div style="color:var(--green);">📍 {{ u['area'] or 'GPS' }}</div>
+                    <div style="color:var(--text-dim);">{{ '%.3f'|format(u['latitude']) }}, {{ '%.3f'|format(u['longitude']) }}</div>
+                    <div style="color:var(--accent-dim);">R: {{ u['alert_radius_km'] or 5 }} km</div>
+                    {% elif u['zone'] %}
+                    <div style="color:var(--yellow);">{{ u['zone'] }}</div>
+                    <div style="color:var(--text-dim);">No GPS</div>
+                    {% else %}
+                    <div style="color:var(--red);">⚠ Not set</div>
+                    {% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div style="text-align:center;padding:40px 0;color:var(--text-dim);font-family:var(--font-mono);font-size:11px;line-height:2;">
+            NO USERS YET<br/>
+            <span style="color:var(--text-secondary);">Have users send /start to your bot</span>
+        </div>
+        {% endif %}
+    </div>
+
+</div>
+
+{% endblock %}
